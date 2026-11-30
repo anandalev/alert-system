@@ -19,7 +19,7 @@ Each level alerts at most once per `cooldownHours` (8). Several levels crossed t
 
 ## Quiet hours (23:00 to 07:00 Israel time)
 
-`settings.quietHours` in `alerts.json` defines the nightly window. In it, a coin with `quietBelow` alerts only while its current price is below that value (BTC 56000, SOL 60, XRP 0.8). Other crossings in the window are skipped completely (no call, no email, no cooldown). Outside the window all levels alert as usual.
+`settings.quietHours` in `alerts.json` defines the nightly window. In it, a coin with `quietBelow` alerts only while its current price is below that value (BTC 56000, SOL 60, XRP 0.8; thresholds since v3.2: BTC 56000, XRP 0.9, SOL 65). Other crossings in the window are skipped completely (no call, no email, no cooldown). Outside the window all levels alert as usual.
 
 ## Resetting "last crossed" to re-activate alerts
 
