@@ -1,5 +1,5 @@
 // alert-system api/check.js
-// Version: 3.4
+// Version: 3.5
 // Runs every 5 minutes (Vercel Cron, see vercel.json).
 // For each enabled coin in alerts.json it places 2 Twilio voice calls when the price crosses DOWN
 // through a level. Levels are: threshold, threshold - delta, threshold - 2*delta, ... (always above 0).
@@ -15,8 +15,8 @@
 // level only, and can set lastPrice so levels already below the price alert on the next run.
 // See README.md for the format.
 //
-// Quiet hours: settings.quietHours (timezone, startHour, endHour) defines a nightly window (Israel time,
-// 23:00 to 07:00). Inside it a coin that has "quietBelow" only alerts while its current price is below
+// Quiet hours: settings.quietHours (timezone, start, end as "HH:MM") defines a nightly window (Israel time,
+// 22:30 to 07:30). Inside it a coin that has "quietBelow" only alerts while its current price is below
 // that value; all other crossings are skipped (no call, no email, no cooldown). Outside the window,
 // or for a coin without "quietBelow", nothing changes.
 //
@@ -113,8 +113,13 @@ function crossedLevels(coin, prev, price) {
 function inQuietHours(now) {
   const q = config.settings.quietHours;
   if (!q) return false;
-  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: q.timezone || 'Asia/Jerusalem', hour: '2-digit', hourCycle: 'h23' }).format(new Date(now)));
-  return q.startHour > q.endHour ? (hour >= q.startHour || hour < q.endHour) : (hour >= q.startHour && hour < q.endHour);
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: q.timezone || 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(now));
+  const get = function (t) { return Number(parts.filter(function (p) { return p.type === t; })[0].value); };
+  const mins = get('hour') * 60 + get('minute');
+  const toMins = function (t) { const a = String(t).split(':'); return Number(a[0]) * 60 + Number(a[1] || 0); };
+  const start = toMins(q.start);
+  const end = toMins(q.end);
+  return start > end ? (mins >= start || mins < end) : (mins >= start && mins < end);
 }
 
 function fmt(n, decimals) {

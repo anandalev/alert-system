@@ -3,7 +3,7 @@
     "cooldownHours": 8,
     "callsPerAlert": 2,
     "alertEmail": "anandapmg@gmail.com",
-    "quietHours": { "timezone": "Asia/Jerusalem", "startHour": 23, "endHour": 7 }
+    "quietHours": { "timezone": "Asia/Jerusalem", "start": "22:30", "end": "07:30" }
   },
   "coins": [
     { "id": "bitcoin", "name": "Bitcoin", "symbol": "BTC", "threshold": 56000, "delta": 2000, "quietBelow": 56000, "liquidation": 46857.56, "enabled": true },
