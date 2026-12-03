@@ -1,5 +1,5 @@
 // alert-system api/check.js
-// Version: 3.2
+// Version: 3.3
 // Runs every 5 minutes (Vercel Cron, see vercel.json).
 // For each enabled coin in alerts.json it places 2 Twilio voice calls when the price crosses DOWN
 // through a level. Levels are: threshold, threshold - delta, threshold - 2*delta, ... (always above 0).
@@ -23,8 +23,8 @@
 // Every alert also sends one email through MailerSend to settings.alertEmail, with coin, level,
 // price and the previous time that level was crossed (NONE if never). The email is best effort:
 // if it fails, the calls still go out. A coin may have an optional "liquidation" price in alerts.json:
-// the email then shows it, with the distance from the current price, in each alert and in the
-// current prices list.
+// the email then shows it, followed by [the % move from the current price that would hit it], in each
+// alert and in the current prices list.
 //
 // Required env vars:
 //   MAILERSEND_API_KEY, MAILERSEND_FROM (an address on a domain verified in MailerSend),
@@ -128,11 +128,12 @@ function fmtPrice(n) {
   return fmt(n, a >= 1000 ? 0 : a >= 10 ? 2 : 4);
 }
 
-// Liquidation price text for the email, shown with its own decimals and the distance below the current price.
+// Liquidation price text for the email, shown with its own decimals, then in brackets the move in % from
+// the current price that would hit it, for example "47,477 USD [-13.7%]" (negative = a drop is needed).
 function liqText(liq, price) {
   if (typeof liq !== 'number') return null;
-  const dist = typeof price === 'number' && price > 0 ? ((price - liq) / price) * 100 : null;
-  const pct = dist === null ? '' : ' (' + (dist >= 0 ? fmt(dist, 1) + '% below' : fmt(-dist, 1) + '% above') + ' current price)';
+  const move = typeof price === 'number' && price > 0 ? ((liq - price) / price) * 100 : null;
+  const pct = move === null ? '' : ' [' + (move < 0 ? '-' : '+') + fmt(Math.abs(move), 1) + '%]';
   return fmt(liq, decimalsOf(liq)) + ' USD' + pct;
 }
 
