@@ -1,6 +1,6 @@
 # Crypto alert system
 
-Version: 3.1
+Version: 3.2
 
 Checks crypto prices every 5 minutes (Vercel Cron) and alerts when a coin crosses DOWN through a level.
 An alert is 2 voice calls (Twilio) plus 1 email (MailerSend, from info@youtantra.com to the address in alerts.json).
@@ -16,6 +16,10 @@ An alert is 2 voice calls (Twilio) plus 1 email (MailerSend, from info@youtantra
 Each coin has `threshold` and `delta`. Levels are threshold, threshold - delta, threshold - 2*delta, ... (above 0).
 A level alerts when the price goes from at or above it to below it between two checks.
 Each level alerts at most once per `cooldownHours` (8). Several levels crossed together give one alert.
+
+## Liquidation prices in the email
+
+A coin may have a `liquidation` price in `alerts.json` (BTC 47477, XRP 0.5673, SOL 44.235). The alert email shows it in each alert and next to the current prices, with the distance below the current price.
 
 ## Quiet hours (23:00 to 07:00 Israel time)
 

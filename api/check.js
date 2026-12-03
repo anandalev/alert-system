@@ -1,5 +1,5 @@
 // alert-system api/check.js
-// Version: 3.1
+// Version: 3.2
 // Runs every 5 minutes (Vercel Cron, see vercel.json).
 // For each enabled coin in alerts.json it places 2 Twilio voice calls when the price crosses DOWN
 // through a level. Levels are: threshold, threshold - delta, threshold - 2*delta, ... (always above 0).
@@ -22,7 +22,9 @@
 //
 // Every alert also sends one email through MailerSend to settings.alertEmail, with coin, level,
 // price and the previous time that level was crossed (NONE if never). The email is best effort:
-// if it fails, the calls still go out.
+// if it fails, the calls still go out. A coin may have an optional "liquidation" price in alerts.json:
+// the email then shows it, with the distance from the current price, in each alert and in the
+// current prices list.
 //
 // Required env vars:
 //   MAILERSEND_API_KEY, MAILERSEND_FROM (an address on a domain verified in MailerSend),
@@ -126,6 +128,14 @@ function fmtPrice(n) {
   return fmt(n, a >= 1000 ? 0 : a >= 10 ? 2 : 4);
 }
 
+// Liquidation price text for the email, shown with its own decimals and the distance below the current price.
+function liqText(liq, price) {
+  if (typeof liq !== 'number') return null;
+  const dist = typeof price === 'number' && price > 0 ? ((price - liq) / price) * 100 : null;
+  const pct = dist === null ? '' : ' (' + (dist >= 0 ? fmt(dist, 1) + '% below' : fmt(-dist, 1) + '% above') + ' current price)';
+  return fmt(liq, decimalsOf(liq)) + ' USD' + pct;
+}
+
 function baseUrl() {
   const host = process.env.VERCEL_PROJECT_PRODUCTION_URL || 'alert-system-iota.vercel.app';
   return 'https://' + host;
@@ -168,16 +178,20 @@ async function sendEmail(items, current, now) {
   if (!key || !from || !to) return 'skipped: missing MAILERSEND_API_KEY, MAILERSEND_FROM or alertEmail';
   const subject = items.map(function (i) { return i.symbol + ' crossed below ' + i.level; }).join(', ');
   const lines = items.map(function (i) {
-    return [
+    const rows = [
       'Coin: ' + i.name + ' (' + i.symbol + ')',
       'Level crossed: ' + i.level + ' USD',
       'Current price: ' + i.price + ' USD',
       'Next alert level: ' + i.next,
       'Crossed at: ' + israelTime(now),
       'Last time this level was crossed: ' + (i.previous ? israelTime(i.previous) : 'NONE')
-    ].join('\n');
+    ];
+    if (i.liquidation) rows.push('Your liquidation price: ' + i.liquidation);
+    return rows.join('\n');
   });
-  const priceLines = current.map(function (c) { return c.symbol + ': ' + c.price + ' USD'; });
+  const priceLines = current.map(function (c) {
+    return c.symbol + ': ' + c.price + ' USD' + (c.liquidation ? ' | liquidation ' + c.liquidation : '');
+  });
   const sections = ['ALERTS'].concat(lines).concat(['CURRENT PRICES\n' + priceLines.join('\n')]);
   const text = sections.join('\n\n');
   const esc = function (t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
@@ -260,7 +274,7 @@ module.exports = async function handler(req, res) {
     for (const coin of coins) {
       const price = prices[coin.id] && prices[coin.id].usd;
       if (typeof price !== 'number') { report.push({ coin: coin.symbol, error: 'no price' }); current.push({ symbol: coin.symbol, price: 'unavailable' }); continue; }
-      current.push({ symbol: coin.symbol, price: fmtPrice(price) });
+      current.push({ symbol: coin.symbol, price: fmtPrice(price), liquidation: liqText(coin.liquidation, price) });
       const st = holder.data.coins[coin.id] || { lastPrice: null, levels: {} };
       if (!st.lastCrossed) st.lastCrossed = Object.assign({}, st.levels);
       const prev = typeof st.lastPrice === 'number' ? st.lastPrice : (typeof coin.seedPrice === 'number' ? coin.seedPrice : null);
@@ -279,7 +293,7 @@ module.exports = async function handler(req, res) {
         });
         const next = nextAlertLevel(coin, st, price, now, cooldownMs);
         eligible.forEach(function (l) {
-          emailItems.push({ name: coin.name, symbol: coin.symbol, level: fmt(l, ld), price: fmtPrice(price), previous: previous[l], next: next === null ? 'NONE' : fmt(next, ld) + ' USD' });
+          emailItems.push({ name: coin.name, symbol: coin.symbol, level: fmt(l, ld), price: fmtPrice(price), liquidation: liqText(coin.liquidation, price), previous: previous[l], next: next === null ? 'NONE' : fmt(next, ld) + ' USD' });
         });
       }
       crossed.forEach(function (l) { st.lastCrossed[l] = now; });
