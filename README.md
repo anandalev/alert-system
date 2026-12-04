@@ -1,6 +1,6 @@
 # Crypto alert system
 
-Version: 3.8
+Version: 3.9
 
 Checks crypto prices every 5 minutes (Vercel Cron) and alerts when a coin crosses DOWN through a level.
 An alert is 2 voice calls (Twilio) plus 1 email (MailerSend, from info@youtantra.com to the address in alerts.json).
