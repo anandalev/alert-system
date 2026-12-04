@@ -1,5 +1,5 @@
 // alert-system api/check.js
-// Version: 3.11
+// Version: 3.12
 // Runs every 5 minutes (Vercel Cron, see vercel.json).
 // For each enabled coin in alerts.json it places 2 Twilio voice calls when the price crosses DOWN
 // through a level. Levels are: threshold, threshold - delta, threshold - 2*delta, ... (always above 0).
