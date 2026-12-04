@@ -1,6 +1,6 @@
 # Crypto alert system
 
-Version: 3.10
+Version: 3.11
 
 Checks crypto prices every 5 minutes (Vercel Cron) and alerts when a coin crosses DOWN through a level.
 An alert is 2 voice calls (Twilio) plus 1 email (MailerSend, from info@youtantra.com to the address in alerts.json).
@@ -16,6 +16,10 @@ An alert is 2 voice calls (Twilio) plus 1 email (MailerSend, from info@youtantra
 Each coin has `threshold` and `delta`. Levels are threshold, threshold - delta, threshold - 2*delta, ... (above 0).
 A level alerts when the price goes from at or above it to below it between two checks.
 Each level alerts at most once per `cooldownHours` (8). Several levels crossed together give one alert.
+
+## Price source (lowest of CoinGecko and Binance)
+
+Each run reads the price from CoinGecko and from Binance (`binance` symbol per coin in `alerts.json`: BTCUSDT, XRPUSDT, SOLUSDT) and uses the LOWER one for crossings, quiet hours and the email. Binance futures is tried first; if it is refused (for example HTTP 451 from a US server) the public Binance spot API is used. If one source fails, the other is used. The runtime log line shows `cg`, `bn` and `bnSource` for each coin.
 
 ## Liquidation prices in the email
 

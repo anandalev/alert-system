@@ -1,5 +1,5 @@
 // alert-system api/check.js
-// Version: 3.10
+// Version: 3.11
 // Runs every 5 minutes (Vercel Cron, see vercel.json).
 // For each enabled coin in alerts.json it places 2 Twilio voice calls when the price crosses DOWN
 // through a level. Levels are: threshold, threshold - delta, threshold - 2*delta, ... (always above 0).
@@ -9,6 +9,9 @@
 // A coin may have an optional "seedPrice" in alerts.json: it is used as the previous price only
 // while no saved price exists yet (set it to the threshold so a coin already below it alerts on its
 // first run). Levels are rounded to the decimals of delta, so 0.95 - 0.05 is exactly 0.90.
+//
+// Price source: for each coin the price used is the LOWER of the CoinGecko price and the Binance price
+// (coin.binance symbol in alerts.json, futures API with spot fallback). If one source fails, the other is used.
 //
 // Resets: resets.json holds reset requests. Each request with a new "id" is applied once, on the next
 // run: it clears the cooldown and "last crossed" times of a coin (or ALL coins), optionally of one
@@ -57,6 +60,35 @@ async function getPrices(ids) {
   const res = await fetch(url, { headers: { accept: 'application/json' } });
   if (!res.ok) throw new Error('Price API error ' + res.status);
   return res.json();
+}
+
+// Binance prices for the coins that have a "binance" symbol in alerts.json. Tries the futures API first
+// (the price shown on the futures screen); if it is refused (for example from a US server, HTTP 451) it
+// falls back to the public spot market data API. Never throws: on failure the map is empty and CoinGecko
+// alone is used.
+async function getBinancePrices() {
+  const sources = [
+    { name: 'futures', url: 'https://fapi.binance.com/fapi/v1/ticker/price' },
+    { name: 'spot', url: 'https://data-api.binance.vision/api/v3/ticker/price' }
+  ];
+  const wanted = {};
+  config.coins.forEach(function (c) { if (c.enabled && c.binance) wanted[c.binance] = true; });
+  let error = 'none';
+  for (const s of sources) {
+    try {
+      const res = await fetch(s.url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
+      if (!res.ok) { error = s.name + ' ' + res.status; continue; }
+      const list = await res.json();
+      const map = {};
+      list.forEach(function (r) { if (wanted[r.symbol]) map[r.symbol] = Number(r.price); });
+      if (Object.keys(map).length) return { map: map, source: s.name, error: null };
+      error = s.name + ' no symbols';
+    } catch (e) {
+      error = s.name + ' ' + String(e.message || e);
+    }
+  }
+  console.error('[alert-check] binance unavailable: ' + error);
+  return { map: {}, source: 'none', error: error };
 }
 
 async function loadState() {
@@ -266,7 +298,11 @@ module.exports = async function handler(req, res) {
     });
     if (!coins.length) return res.status(200).json({ ok: true, checked: 0 });
 
-    const prices = await getPrices(coins.map(function (c) { return c.id; }));
+    let prices = {};
+    let cgError = null;
+    try { prices = await getPrices(coins.map(function (c) { return c.id; })); } catch (e) { cgError = String(e.message || e); }
+    const bn = await getBinancePrices();
+    if (cgError && !Object.keys(bn.map).length) throw new Error('No price source: CoinGecko ' + cgError + ', Binance ' + bn.error);
     const holder = await loadState();
     const appliedResets = [];
     applyResets(holder, appliedResets);
@@ -278,7 +314,10 @@ module.exports = async function handler(req, res) {
     const report = [];
 
     for (const coin of coins) {
-      const price = prices[coin.id] && prices[coin.id].usd;
+      const cgPrice = prices[coin.id] && prices[coin.id].usd;
+      const bnPrice = coin.binance ? bn.map[coin.binance] : undefined;
+      const options = [cgPrice, bnPrice].filter(function (p) { return typeof p === 'number' && p > 0; });
+      const price = options.length ? Math.min.apply(null, options) : undefined;
       if (typeof price !== 'number') { report.push({ coin: coin.symbol, error: 'no price' }); current.push({ symbol: coin.symbol, price: 'unavailable' }); continue; }
       current.push({ symbol: coin.symbol, price: fmtPrice(price), liquidation: liqText(coin.liquidation, price) });
       const st = holder.data.coins[coin.id] || { lastPrice: null, levels: {} };
@@ -306,7 +345,7 @@ module.exports = async function handler(req, res) {
       Object.keys(st.levels).forEach(function (l) { if (now - st.levels[l] > 48 * 3600 * 1000) delete st.levels[l]; });
       st.lastPrice = price;
       holder.data.coins[coin.id] = st;
-      report.push({ coin: coin.symbol, price: price, crossed: crossed, alerted: eligible, quietMuted: muted });
+      report.push({ coin: coin.symbol, price: price, cg: cgPrice, bn: bnPrice, bnSource: bn.source, crossed: crossed, alerted: eligible, quietMuted: muted });
     }
 
     if (appliedResets.length) console.log('[alert-check] ' + (dry ? 'dry ' : '') + 'resets applied: ' + appliedResets.join(', '));

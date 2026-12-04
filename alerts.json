@@ -6,9 +6,9 @@
     "quietHours": { "timezone": "Asia/Jerusalem", "start": "22:30", "end": "07:30" }
   },
   "coins": [
-    { "id": "bitcoin", "name": "Bitcoin", "symbol": "BTC", "threshold": 54000, "delta": 1000, "quietBelow": 50000, "liquidation": 44154, "enabled": true },
-    { "id": "ripple", "name": "XRP", "spoken": "X R P", "symbol": "XRP", "threshold": 0.9, "delta": 0.05, "quietBelow": 0.65, "liquidation": 0.5673, "enabled": true },
-    { "id": "solana", "name": "Solana", "symbol": "SOL", "threshold": 65, "delta": 4, "quietBelow": 52, "liquidation": 44.235, "enabled": true },
+    { "id": "bitcoin", "name": "Bitcoin", "symbol": "BTC", "binance": "BTCUSDT", "threshold": 54000, "delta": 1000, "quietBelow": 50000, "liquidation": 44154, "enabled": true },
+    { "id": "ripple", "name": "XRP", "spoken": "X R P", "symbol": "XRP", "binance": "XRPUSDT", "threshold": 0.9, "delta": 0.05, "quietBelow": 0.65, "liquidation": 0.5673, "enabled": true },
+    { "id": "solana", "name": "Solana", "symbol": "SOL", "binance": "SOLUSDT", "threshold": 65, "delta": 4, "quietBelow": 52, "liquidation": 44.235, "enabled": true },
     { "id": "ethereum", "name": "Ethereum", "symbol": "ETH", "threshold": null, "delta": null, "enabled": false }
   ]
 }
