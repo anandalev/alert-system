@@ -1,5 +1,5 @@
 // alert-system api/check.js
-// Version: 3.12
+// Version: 3.13
 // Runs every 5 minutes (Vercel Cron, see vercel.json).
 // For each enabled coin in alerts.json it places 2 Twilio voice calls when the price crosses DOWN
 // through a level. Levels are: threshold, threshold - delta, threshold - 2*delta, ... (always above 0).
@@ -25,7 +25,8 @@
 //
 // Every alert also sends one email through MailerSend to settings.alertEmail, with coin, level,
 // price and the previous time that level was crossed (NONE if never). The email is best effort:
-// if it fails, the calls still go out. A coin may have an optional "liquidation" price in alerts.json:
+// if it fails, the calls still go out. Delivery is logged: "call placed <sid>", "call <sid> status <status>"
+// (error level when not completed) and "email sent" or "email failed". A coin may have an optional "liquidation" price in alerts.json:
 // the email then shows it, followed by [the % move from the current price that would hit it], in each
 // alert and in the current prices list.
 //
@@ -190,19 +191,36 @@ async function placeCall(text) {
     }).toString()
   });
   if (!res.ok) throw new Error('Twilio call error ' + res.status + ' ' + (await res.text()));
-  return (await res.json()).sid;
+  const sid = (await res.json()).sid;
+  console.log('[alert-check] call placed ' + sid);
+  return sid;
 }
 
 // Wait (up to about 50 seconds) until the call has ended, so the second call does not collide with the first.
+// Logs the final Twilio status of the call (completed = answered; no-answer, busy, failed, canceled = not).
 async function waitForCall(callSid) {
   const done = ['completed', 'busy', 'failed', 'no-answer', 'canceled'];
+  let last = 'unknown';
   for (let i = 0; i < 12; i++) {
     await sleep(4000);
     const res = await fetch(API + process.env.TWILIO_ACCOUNT_SID + '/Calls/' + callSid + '.json', { headers: authHeader() });
-    if (!res.ok) return;
+    if (!res.ok) { console.error('[alert-check] call ' + callSid + ' status lookup failed ' + res.status); return last; }
     const body = await res.json();
-    if (done.indexOf(body.status) !== -1) return;
+    last = body.status;
+    if (done.indexOf(body.status) !== -1) break;
   }
+  const line = '[alert-check] call ' + callSid + ' status ' + last;
+  if (last === 'completed') console.log(line); else console.error(line);
+  return last;
+}
+
+// One quick status check of a call (used for the last call, which is not waited for to the end).
+async function logCallStatus(callSid) {
+  const res = await fetch(API + process.env.TWILIO_ACCOUNT_SID + '/Calls/' + callSid + '.json', { headers: authHeader() });
+  if (!res.ok) { console.error('[alert-check] call ' + callSid + ' status lookup failed ' + res.status); return; }
+  const body = await res.json();
+  const line = '[alert-check] call ' + callSid + ' status ' + body.status;
+  if (['failed', 'busy', 'no-answer', 'canceled'].indexOf(body.status) !== -1) console.error(line); else console.log(line);
 }
 
 function israelTime(ms) {
@@ -364,6 +382,7 @@ module.exports = async function handler(req, res) {
     let email;
     try {
       email = await sendEmail(emailItems, current, now);
+      console.log('[alert-check] email ' + email);
     } catch (e) {
       email = 'failed: ' + String(e.message || e);
       console.error('[alert-check] email ' + email);
@@ -373,6 +392,8 @@ module.exports = async function handler(req, res) {
       await sleep(3000);
       sid = await placeCall(text);
     }
+    await sleep(8000);
+    await logCallStatus(sid);
     return res.status(200).json({ ok: true, called: calls, email: email, report: report });
   } catch (err) {
     console.error('[alert-check] error ' + String(err.message || err));

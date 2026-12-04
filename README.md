@@ -1,6 +1,6 @@
 # Crypto alert system
 
-Version: 3.12
+Version: 3.13
 
 Checks crypto prices every 5 minutes (Vercel Cron) and alerts when a coin crosses DOWN through a level.
 An alert is 2 voice calls (Twilio) plus 1 email (MailerSend, from info@youtantra.com to the address in alerts.json).
@@ -16,6 +16,10 @@ An alert is 2 voice calls (Twilio) plus 1 email (MailerSend, from info@youtantra
 Each coin has `threshold` and `delta`. Levels are threshold, threshold - delta, threshold - 2*delta, ... (above 0).
 A level alerts when the price goes from at or above it to below it between two checks.
 Each level alerts at most once per `cooldownHours` (8). Several levels crossed together give one alert.
+
+## Delivery logging
+
+Every alert logs `call placed <sid>`, the final status of each call (`call <sid> status completed` when answered; no-answer, busy, failed or canceled are logged at error level) and `email sent` or `email failed`. Use these lines in the Vercel runtime logs to check whether an alert actually reached the phone and the inbox.
 
 ## Price source (lowest of CoinGecko and Binance)
 
