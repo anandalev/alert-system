@@ -1,6 +1,6 @@
 # Crypto alert system
 
-Version: 3.13
+Version: 3.14
 
 Checks crypto prices every 5 minutes (Vercel Cron) and alerts when a coin crosses DOWN through a level.
 An alert is 2 voice calls (Twilio) plus 1 email (MailerSend, from info@youtantra.com to the address in alerts.json).
@@ -21,9 +21,9 @@ Each level alerts at most once per `cooldownHours` (8). Several levels crossed t
 
 Every alert logs `call placed <sid>`, the final status of each call (`call <sid> status completed` when answered; no-answer, busy, failed or canceled are logged at error level) and `email sent` or `email failed`. Use these lines in the Vercel runtime logs to check whether an alert actually reached the phone and the inbox.
 
-## Price source (lowest of CoinGecko and Binance)
+## Price source (lowest of CoinGecko and Binance, including short dips)
 
-Each run reads the price from CoinGecko and from Binance (`binance` symbol per coin in `alerts.json`: BTCUSDT, XRPUSDT, SOLUSDT) and uses the LOWER one for crossings, quiet hours and the email. Binance futures is tried first; if it is refused (for example HTTP 451 from a US server) the public Binance spot API is used. If one source fails, the other is used. The runtime log line shows `cg`, `bn` and `bnSource` for each coin.
+Each run reads the price from CoinGecko and from Binance (`binance` symbol per coin in `alerts.json`: BTCUSDT, XRPUSDT, SOLUSDT), plus the lowest price of the last 6 one-minute Binance candles (`low` in the log line, so a dip between two 5-minute checks is not missed), and uses the LOWEST one for crossings, quiet hours and the email. Binance futures is tried first; if it is refused (for example HTTP 451 from a US server) the public Binance spot API is used. If one source fails, the other is used. The runtime log line shows `cg`, `bn` and `bnSource` for each coin.
 
 ## Liquidation prices in the email
 

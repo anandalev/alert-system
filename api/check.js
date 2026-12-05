@@ -1,5 +1,5 @@
 // alert-system api/check.js
-// Version: 3.13
+// Version: 3.14
 // Runs every 5 minutes (Vercel Cron, see vercel.json).
 // For each enabled coin in alerts.json it places 2 Twilio voice calls when the price crosses DOWN
 // through a level. Levels are: threshold, threshold - delta, threshold - 2*delta, ... (always above 0).
@@ -11,7 +11,8 @@
 // first run). Levels are rounded to the decimals of delta, so 0.95 - 0.05 is exactly 0.90.
 //
 // Price source: for each coin the price used is the LOWER of the CoinGecko price and the Binance price
-// (coin.binance symbol in alerts.json, futures API with spot fallback). If one source fails, the other is used.
+// (coin.binance symbol in alerts.json, futures API with spot fallback) and the lowest price of the last 6
+// one-minute Binance candles, so a short dip between two checks still counts. If one source fails, the others are used.
 //
 // Resets: resets.json holds reset requests. Each request with a new "id" is applied once, on the next
 // run: it clears the cooldown and "last crossed" times of a coin (or ALL coins), optionally of one
@@ -82,14 +83,28 @@ async function getBinancePrices() {
       const list = await res.json();
       const map = {};
       list.forEach(function (r) { if (wanted[r.symbol]) map[r.symbol] = Number(r.price); });
-      if (Object.keys(map).length) return { map: map, source: s.name, error: null };
+      if (Object.keys(map).length) {
+        // Lowest price of the last 6 one-minute candles, so a short dip between two 5-minute checks is not missed.
+        const klineUrl = s.name === 'futures' ? 'https://fapi.binance.com/fapi/v1/klines' : 'https://data-api.binance.vision/api/v3/klines';
+        const lows = {};
+        await Promise.all(Object.keys(map).map(async function (sym) {
+          try {
+            const kr = await fetch(klineUrl + '?symbol=' + sym + '&interval=1m&limit=6', { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
+            if (!kr.ok) return;
+            const ks = await kr.json();
+            const low = Math.min.apply(null, ks.map(function (k) { return Number(k[3]); }));
+            if (low > 0) lows[sym] = low;
+          } catch (e) { /* the current price is still used */ }
+        }));
+        return { map: map, lows: lows, source: s.name, error: null };
+      }
       error = s.name + ' no symbols';
     } catch (e) {
       error = s.name + ' ' + String(e.message || e);
     }
   }
   console.error('[alert-check] binance unavailable: ' + error);
-  return { map: {}, source: 'none', error: error };
+  return { map: {}, lows: {}, source: 'none', error: error };
 }
 
 async function loadState() {
@@ -334,7 +349,8 @@ module.exports = async function handler(req, res) {
     for (const coin of coins) {
       const cgPrice = prices[coin.id] && prices[coin.id].usd;
       const bnPrice = coin.binance ? bn.map[coin.binance] : undefined;
-      const options = [cgPrice, bnPrice].filter(function (p) { return typeof p === 'number' && p > 0; });
+      const bnLow = coin.binance ? bn.lows[coin.binance] : undefined;
+      const options = [cgPrice, bnPrice, bnLow].filter(function (p) { return typeof p === 'number' && p > 0; });
       const price = options.length ? Math.min.apply(null, options) : undefined;
       if (typeof price !== 'number') { report.push({ coin: coin.symbol, error: 'no price' }); current.push({ symbol: coin.symbol, price: 'unavailable' }); continue; }
       current.push({ symbol: coin.symbol, price: fmtPrice(price), liquidation: liqText(coin.liquidation, price) });
@@ -363,7 +379,7 @@ module.exports = async function handler(req, res) {
       Object.keys(st.levels).forEach(function (l) { if (now - st.levels[l] > 48 * 3600 * 1000) delete st.levels[l]; });
       st.lastPrice = price;
       holder.data.coins[coin.id] = st;
-      report.push({ coin: coin.symbol, price: price, cg: cgPrice, bn: bnPrice, bnSource: bn.source, crossed: crossed, alerted: eligible, quietMuted: muted });
+      report.push({ coin: coin.symbol, price: price, cg: cgPrice, bn: bnPrice, low: bnLow, bnSource: bn.source, crossed: crossed, alerted: eligible, quietMuted: muted });
     }
 
     if (appliedResets.length) console.log('[alert-check] ' + (dry ? 'dry ' : '') + 'resets applied: ' + appliedResets.join(', '));
