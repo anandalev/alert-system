@@ -1,6 +1,6 @@
 # Crypto alert system
 
-Version: 3.15
+Version: 3.16
 
 Checks crypto prices every 5 minutes (Vercel Cron) and alerts when a coin crosses DOWN through a level.
 An alert is 2 voice calls (Twilio) plus 1 email (MailerSend, from info@youtantra.com to the address in alerts.json).
@@ -27,7 +27,7 @@ Each run reads the price from CoinGecko and from Binance (`binance` symbol per c
 
 ## Liquidation prices in the email
 
-A coin may have a `liquidation` price in `alerts.json` (BTC 37569.35, XRP 0.5673, SOL 44.235). The alert email shows it in each alert and next to the current prices, followed in brackets by the % move from the current price that would hit it, for example `47,477 USD [-13.7%]` (negative = a drop of that size).
+A coin may have a `liquidation` price in `alerts.json` (BTC 37182, XRP 0.5673, SOL 44.235). The alert email shows it in each alert and next to the current prices, followed in brackets by the % move from the current price that would hit it, for example `47,477 USD [-13.7%]` (negative = a drop of that size).
 
 ## Quiet hours (22:30 to 07:30 Israel time)
 
