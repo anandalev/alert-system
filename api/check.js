@@ -1,5 +1,5 @@
 // alert-system api/check.js
-// Version: 3.19
+// Version: 3.20
 // Runs every 5 minutes (Vercel Cron, see vercel.json).
 // For each enabled coin in alerts.json it places 2 Twilio voice calls when the price crosses DOWN
 // through a level. Levels are: threshold, threshold - delta, threshold - 2*delta, ... (always above 0).
@@ -37,6 +37,11 @@
 // Both are rounded to the nearest multiple of delta, so the levels stay on round numbers. A coin may
 // instead set "thresholdPct" (day threshold as % above liquidation). Changing only "liquidation" moves
 // both thresholds with it.
+//
+// New-low only (since v3.20): each coin remembers the lowest level it alerted on (state "lowAlert").
+// A later crossing alerts only on a level below it, so a rise and a dip back through an upper level
+// does not call. The memory clears once the price climbs settings.newLowResetSteps (2) times delta above
+// lowAlert (a real recovery), and on any reset from resets.json.
 //
 // Required env vars:
 //   MAILERSEND_API_KEY, MAILERSEND_FROM (an address on a domain verified in MailerSend),
@@ -164,6 +169,7 @@ function nextAlertLevel(coin, st, price, now, cooldownMs) {
     const level = roundTo(coin.threshold - n * coin.delta, d);
     if (level <= 0) return null;
     if (level >= price) continue;
+    if (typeof st.lowAlert === 'number' && level >= st.lowAlert) continue;
     if (st.levels[level] && now - st.levels[level] < cooldownMs) continue;
     return level;
   }
@@ -328,6 +334,7 @@ function applyResets(holder, applied) {
         delete st.lastCrossed[key];
       }
       if (typeof r.lastPrice === 'number') st.lastPrice = r.lastPrice;
+      st.lowAlert = null;
       holder.data.coins[coin.id] = st;
     });
     done.push(r.id);
@@ -382,7 +389,18 @@ module.exports = async function handler(req, res) {
       const prev = typeof st.lastPrice === 'number' ? st.lastPrice : (typeof coin.seedPrice === 'number' ? coin.seedPrice : null);
       const crossed = prev !== null ? crossedLevels(coin, prev, price) : [];
       const muted = quiet && typeof coin.quietBelow === 'number' && !(price < coin.quietBelow);
-      const eligible = muted ? [] : crossed.filter(function (l) { return !(st.levels[l] && now - st.levels[l] < cooldownMs); });
+      if (st.lowAlert === undefined) {
+        // First run with this feature: start from the lowest level alerted in the kept history (48 hours).
+        const keys = Object.keys(st.levels).map(Number).filter(function (n) { return n > 0; });
+        st.lowAlert = keys.length ? Math.min.apply(null, keys) : null;
+      }
+      const resetSteps = typeof config.settings.newLowResetSteps === 'number' ? config.settings.newLowResetSteps : 2;
+      if (typeof st.lowAlert === 'number' && price >= st.lowAlert + resetSteps * coin.delta) st.lowAlert = null;
+      const eligible = muted ? [] : crossed.filter(function (l) {
+        if (typeof st.lowAlert === 'number' && l >= st.lowAlert) return false;
+        return !(st.levels[l] && now - st.levels[l] < cooldownMs);
+      });
+      const skippedNotNewLow = muted ? [] : crossed.filter(function (l) { return typeof st.lowAlert === 'number' && l >= st.lowAlert; });
 
       if (eligible.length) {
         const lowest = Math.min.apply(null, eligible);
@@ -393,6 +411,7 @@ module.exports = async function handler(req, res) {
           previous[l] = st.lastCrossed[l] || null;
           st.levels[l] = now;
         });
+        st.lowAlert = typeof st.lowAlert === 'number' ? Math.min(st.lowAlert, lowest) : lowest;
         const next = nextAlertLevel(coin, st, price, now, cooldownMs);
         eligible.forEach(function (l) {
           emailItems.push({ name: coin.name, symbol: coin.symbol, level: fmt(l, ld), price: fmtPrice(price), liquidation: liqText(coin.liquidation, price), previous: previous[l], next: next === null ? 'NONE' : fmt(next, ld) + ' USD' });
@@ -402,7 +421,7 @@ module.exports = async function handler(req, res) {
       Object.keys(st.levels).forEach(function (l) { if (now - st.levels[l] > 48 * 3600 * 1000) delete st.levels[l]; });
       st.lastPrice = price;
       holder.data.coins[coin.id] = st;
-      report.push({ coin: coin.symbol, price: price, cg: cgPrice, bn: bnPrice, low: bnLow, bnSource: bn.source, crossed: crossed, alerted: eligible, quietMuted: muted });
+      report.push({ coin: coin.symbol, price: price, cg: cgPrice, bn: bnPrice, low: bnLow, bnSource: bn.source, crossed: crossed, alerted: eligible, quietMuted: muted, lowAlert: st.lowAlert, notNewLow: skippedNotNewLow });
     }
 
     if (appliedResets.length) console.log('[alert-check] ' + (dry ? 'dry ' : '') + 'resets applied: ' + appliedResets.join(', '));

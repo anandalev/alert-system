@@ -1,6 +1,6 @@
 # Crypto alert system
 
-Version: 3.19
+Version: 3.20
 
 Checks crypto prices every 5 minutes (Vercel Cron) and alerts when a coin crosses DOWN through a level.
 An alert is 2 voice calls (Twilio) plus 1 email (MailerSend, from info@youtantra.com to the address in alerts.json).
@@ -73,3 +73,7 @@ Thresholds follow the liquidation price. Each coin has `quietPct`: the night thr
 Current: BTC quietPct 14.1, XRP 14.5, SOL 17.6. With the current liquidation prices this gives night BTC 42000, XRP 0.65, SOL 52 and day BTC 46000, XRP 0.70, SOL 56.
 
 A coin may instead set `thresholdPct` (day threshold as % above liquidation), or fixed `threshold` and `quietBelow` without percentages.
+
+## New-low only (since v3.20)
+
+Each coin remembers the lowest level it alerted on (`lowAlert` in the state file). After that, only a crossing of a lower level alerts, so when the price climbs back above an upper level and dips under it again, there is no call. The memory clears when the price climbs `settings.newLowResetSteps` (2) steps of `delta` above that level (for BTC: 2000 above), and on any reset from `resets.json`. The runtime log shows `lowAlert` and `notNewLow` (crossings skipped by this rule) per coin.
