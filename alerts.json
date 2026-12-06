@@ -3,12 +3,13 @@
     "cooldownHours": 8,
     "callsPerAlert": 2,
     "alertEmail": "anandapmg@gmail.com",
-    "quietHours": { "timezone": "Asia/Jerusalem", "start": "22:30", "end": "07:30" }
+    "quietHours": { "timezone": "Asia/Jerusalem", "start": "22:30", "end": "07:30" },
+    "dayAbovePct": 10
   },
   "coins": [
-    { "id": "bitcoin", "name": "Bitcoin", "symbol": "BTC", "binance": "BTCUSDT", "threshold": 44000, "delta": 1000, "quietBelow": 42000, "liquidation": 36798.75, "enabled": true },
-    { "id": "ripple", "name": "XRP", "spoken": "X R P", "symbol": "XRP", "binance": "XRPUSDT", "threshold": 0.9, "delta": 0.05, "quietBelow": 0.65, "liquidation": 0.5676, "enabled": true },
-    { "id": "solana", "name": "Solana", "symbol": "SOL", "binance": "SOLUSDT", "threshold": 65, "delta": 4, "quietBelow": 52, "liquidation": 44.235, "enabled": true },
+    { "id": "bitcoin", "name": "Bitcoin", "symbol": "BTC", "binance": "BTCUSDT", "delta": 1000, "quietPct": 14.1, "liquidation": 36798.75, "enabled": true },
+    { "id": "ripple", "name": "XRP", "spoken": "X R P", "symbol": "XRP", "binance": "XRPUSDT", "delta": 0.05, "quietPct": 14.5, "liquidation": 0.5676, "enabled": true },
+    { "id": "solana", "name": "Solana", "symbol": "SOL", "binance": "SOLUSDT", "delta": 4, "quietPct": 17.6, "liquidation": 44.235, "enabled": true },
     { "id": "ethereum", "name": "Ethereum", "symbol": "ETH", "threshold": null, "delta": null, "enabled": false }
   ]
 }

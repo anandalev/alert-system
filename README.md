@@ -1,6 +1,6 @@
 # Crypto alert system
 
-Version: 3.18
+Version: 3.19
 
 Checks crypto prices every 5 minutes (Vercel Cron) and alerts when a coin crosses DOWN through a level.
 An alert is 2 voice calls (Twilio) plus 1 email (MailerSend, from info@youtantra.com to the address in alerts.json).
@@ -27,11 +27,11 @@ Each run reads the price from CoinGecko and from Binance (`binance` symbol per c
 
 ## Liquidation prices in the email
 
-A coin may have a `liquidation` price in `alerts.json` (BTC 37182, XRP 0.5673, SOL 44.235). The alert email shows it in each alert and next to the current prices, followed in brackets by the % move from the current price that would hit it, for example `47,477 USD [-13.7%]` (negative = a drop of that size).
+A coin may have a `liquidation` price in `alerts.json` (BTC 36798.75, XRP 0.5676, SOL 44.235). The alert email shows it in each alert and next to the current prices, followed in brackets by the % move from the current price that would hit it, for example `47,477 USD [-13.7%]` (negative = a drop of that size).
 
 ## Quiet hours (22:30 to 07:30 Israel time)
 
-`settings.quietHours` in `alerts.json` defines the nightly window (`start` and `end` as HH:MM). In it, a coin with `quietBelow` alerts only while its current price is below that value (since v3.17: BTC 42000, SOL 52, XRP 0.65; regular thresholds: BTC 44000, XRP 0.9, SOL 65). Other crossings in the window are skipped completely (no call, no email, no cooldown). Outside the window all levels alert as usual.
+`settings.quietHours` in `alerts.json` defines the nightly window (`start` and `end` as HH:MM). In it, a coin with `quietBelow` alerts only while its current price is below that value (see Relative thresholds below). Other crossings in the window are skipped completely (no call, no email, no cooldown). Outside the window all levels alert as usual.
 
 ## Resetting "last crossed" to re-activate alerts
 
@@ -65,3 +65,11 @@ Examples:
 
 Old entries can stay in the file; they are never applied twice.
 Check the result in the Vercel runtime logs: the run prints `[alert-check] resets applied: <ids>`.
+
+## Relative thresholds (since v3.19)
+
+Thresholds follow the liquidation price. Each coin has `quietPct`: the night threshold (`quietBelow`) is `liquidation * (1 + quietPct/100)`. The day threshold (`threshold`) is `settings.dayAbovePct` (10) percent above the night value. Both are rounded to the nearest multiple of `delta`. To move the thresholds, change only `liquidation`.
+
+Current: BTC quietPct 14.1, XRP 14.5, SOL 17.6. With the current liquidation prices this gives night BTC 42000, XRP 0.65, SOL 52 and day BTC 46000, XRP 0.70, SOL 56.
+
+A coin may instead set `thresholdPct` (day threshold as % above liquidation), or fixed `threshold` and `quietBelow` without percentages.

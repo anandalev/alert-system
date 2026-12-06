@@ -1,5 +1,5 @@
 // alert-system api/check.js
-// Version: 3.14
+// Version: 3.19
 // Runs every 5 minutes (Vercel Cron, see vercel.json).
 // For each enabled coin in alerts.json it places 2 Twilio voice calls when the price crosses DOWN
 // through a level. Levels are: threshold, threshold - delta, threshold - 2*delta, ... (always above 0).
@@ -30,6 +30,13 @@
 // (error level when not completed) and "email sent" or "email failed". A coin may have an optional "liquidation" price in alerts.json:
 // the email then shows it, followed by [the % move from the current price that would hit it], in each
 // alert and in the current prices list.
+//
+// Relative thresholds (since v3.19): a coin with "liquidation" may set "quietPct" instead of fixed numbers.
+// The night threshold is quietBelow = liquidation * (1 + quietPct/100). The day threshold is
+// settings.dayAbovePct (10) percent above the night value: threshold = night * (1 + dayAbovePct/100).
+// Both are rounded to the nearest multiple of delta, so the levels stay on round numbers. A coin may
+// instead set "thresholdPct" (day threshold as % above liquidation). Changing only "liquidation" moves
+// both thresholds with it.
 //
 // Required env vars:
 //   MAILERSEND_API_KEY, MAILERSEND_FROM (an address on a domain verified in MailerSend),
@@ -131,6 +138,22 @@ function decimalsOf(n) {
 function roundTo(n, d) {
   const f = Math.pow(10, d);
   return Math.round(n * f) / f;
+}
+
+// Fills coin.threshold and coin.quietBelow from the liquidation price when the coin uses percentages.
+function applyRelative(coin) {
+  if (typeof coin.liquidation !== 'number' || !(coin.liquidation > 0) || typeof coin.delta !== 'number' || !(coin.delta > 0)) return coin;
+  const out = Object.assign({}, coin);
+  const d = decimalsOf(coin.delta);
+  const snap = function (v) { return roundTo(Math.round(v / coin.delta) * coin.delta, d); };
+  const dayAbove = typeof config.settings.dayAbovePct === 'number' ? config.settings.dayAbovePct : null;
+  if (typeof coin.quietPct === 'number') {
+    const night = coin.liquidation * (1 + coin.quietPct / 100);
+    out.quietBelow = snap(night);
+    if (dayAbove !== null) out.threshold = snap(night * (1 + dayAbove / 100));
+  }
+  if (typeof coin.thresholdPct === 'number') out.threshold = snap(coin.liquidation * (1 + coin.thresholdPct / 100));
+  return out;
 }
 
 // Highest level below the current price that is not in its cooldown window, so it can trigger the
@@ -326,7 +349,7 @@ module.exports = async function handler(req, res) {
   try {
     const cooldownMs = (config.settings.cooldownHours || 8) * 3600 * 1000;
     const calls = config.settings.callsPerAlert || 2;
-    const coins = config.coins.filter(function (c) {
+    const coins = config.coins.map(applyRelative).filter(function (c) {
       return c.enabled && typeof c.threshold === 'number' && typeof c.delta === 'number' && c.delta > 0;
     });
     if (!coins.length) return res.status(200).json({ ok: true, checked: 0 });
