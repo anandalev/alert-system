@@ -1,6 +1,6 @@
 # Crypto alert system
 
-Version: 3.16
+Version: 3.17
 
 Checks crypto prices every 5 minutes (Vercel Cron) and alerts when a coin crosses DOWN through a level.
 An alert is 2 voice calls (Twilio) plus 1 email (MailerSend, from info@youtantra.com to the address in alerts.json).
@@ -31,7 +31,7 @@ A coin may have a `liquidation` price in `alerts.json` (BTC 37182, XRP 0.5673, S
 
 ## Quiet hours (22:30 to 07:30 Israel time)
 
-`settings.quietHours` in `alerts.json` defines the nightly window (`start` and `end` as HH:MM). In it, a coin with `quietBelow` alerts only while its current price is below that value (since v3.7: BTC 50000, SOL 52, XRP 0.65; regular thresholds: BTC 54000, XRP 0.9, SOL 65). Other crossings in the window are skipped completely (no call, no email, no cooldown). Outside the window all levels alert as usual.
+`settings.quietHours` in `alerts.json` defines the nightly window (`start` and `end` as HH:MM). In it, a coin with `quietBelow` alerts only while its current price is below that value (since v3.17: BTC 42000, SOL 52, XRP 0.65; regular thresholds: BTC 44000, XRP 0.9, SOL 65). Other crossings in the window are skipped completely (no call, no email, no cooldown). Outside the window all levels alert as usual.
 
 ## Resetting "last crossed" to re-activate alerts
 
