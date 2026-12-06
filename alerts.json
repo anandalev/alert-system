@@ -5,7 +5,8 @@
     "alertEmail": "anandapmg@gmail.com",
     "quietHours": { "timezone": "Asia/Jerusalem", "start": "22:30", "end": "07:30" },
     "dayAbovePct": 10,
-    "newLowResetSteps": 2
+    "newLowResetSteps": 2,
+    "newLowResetHours": 8
   },
   "coins": [
     { "id": "bitcoin", "name": "Bitcoin", "symbol": "BTC", "binance": "BTCUSDT", "delta": 1000, "quietPct": 14.1, "liquidation": 36798.75, "enabled": true },

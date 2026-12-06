@@ -1,6 +1,6 @@
 # Crypto alert system
 
-Version: 3.20
+Version: 3.21
 
 Checks crypto prices every 5 minutes (Vercel Cron) and alerts when a coin crosses DOWN through a level.
 An alert is 2 voice calls (Twilio) plus 1 email (MailerSend, from info@youtantra.com to the address in alerts.json).
@@ -76,4 +76,4 @@ A coin may instead set `thresholdPct` (day threshold as % above liquidation), or
 
 ## New-low only (since v3.20)
 
-Each coin remembers the lowest level it alerted on (`lowAlert` in the state file). After that, only a crossing of a lower level alerts, so when the price climbs back above an upper level and dips under it again, there is no call. The memory clears when the price climbs `settings.newLowResetSteps` (2) steps of `delta` above that level (for BTC: 2000 above), and on any reset from `resets.json`. The runtime log shows `lowAlert` and `notNewLow` (crossings skipped by this rule) per coin.
+Each coin remembers the lowest level it alerted on (`lowAlert` in the state file). After that, only a crossing of a lower level alerts, so when the price climbs back above an upper level and dips under it again, there is no call. The memory clears when the price climbs `settings.newLowResetSteps` (2) steps of `delta` above that level (for BTC: 2000 above), `settings.newLowResetHours` (8) hours after the last new-low alert (since v3.21), and on any reset from `resets.json`. The runtime log shows `lowAlert` and `notNewLow` (crossings skipped by this rule) per coin.

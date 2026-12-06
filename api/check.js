@@ -1,5 +1,5 @@
 // alert-system api/check.js
-// Version: 3.20
+// Version: 3.21
 // Runs every 5 minutes (Vercel Cron, see vercel.json).
 // For each enabled coin in alerts.json it places 2 Twilio voice calls when the price crosses DOWN
 // through a level. Levels are: threshold, threshold - delta, threshold - 2*delta, ... (always above 0).
@@ -41,7 +41,8 @@
 // New-low only (since v3.20): each coin remembers the lowest level it alerted on (state "lowAlert").
 // A later crossing alerts only on a level below it, so a rise and a dip back through an upper level
 // does not call. The memory clears once the price climbs settings.newLowResetSteps (2) times delta above
-// lowAlert (a real recovery), and on any reset from resets.json.
+// lowAlert (a real recovery), settings.newLowResetHours (8) after the last new-low alert (since v3.21),
+// and on any reset from resets.json.
 //
 // Required env vars:
 //   MAILERSEND_API_KEY, MAILERSEND_FROM (an address on a domain verified in MailerSend),
@@ -393,7 +394,10 @@ module.exports = async function handler(req, res) {
         // First run with this feature: start from the lowest level alerted in the kept history (48 hours).
         const keys = Object.keys(st.levels).map(Number).filter(function (n) { return n > 0; });
         st.lowAlert = keys.length ? Math.min.apply(null, keys) : null;
+        st.lowAlertAt = keys.length ? st.levels[st.lowAlert] : null;
       }
+      const resetHours = typeof config.settings.newLowResetHours === 'number' ? config.settings.newLowResetHours : 8;
+      if (typeof st.lowAlert === 'number' && typeof st.lowAlertAt === 'number' && now - st.lowAlertAt >= resetHours * 3600 * 1000) st.lowAlert = null;
       const resetSteps = typeof config.settings.newLowResetSteps === 'number' ? config.settings.newLowResetSteps : 2;
       if (typeof st.lowAlert === 'number' && price >= st.lowAlert + resetSteps * coin.delta) st.lowAlert = null;
       const eligible = muted ? [] : crossed.filter(function (l) {
@@ -412,6 +416,7 @@ module.exports = async function handler(req, res) {
           st.levels[l] = now;
         });
         st.lowAlert = typeof st.lowAlert === 'number' ? Math.min(st.lowAlert, lowest) : lowest;
+        st.lowAlertAt = now;
         const next = nextAlertLevel(coin, st, price, now, cooldownMs);
         eligible.forEach(function (l) {
           emailItems.push({ name: coin.name, symbol: coin.symbol, level: fmt(l, ld), price: fmtPrice(price), liquidation: liqText(coin.liquidation, price), previous: previous[l], next: next === null ? 'NONE' : fmt(next, ld) + ' USD' });
