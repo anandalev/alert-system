@@ -9,7 +9,7 @@
     "newLowResetHours": 8
   },
   "coins": [
-    { "id": "bitcoin", "name": "Bitcoin", "symbol": "BTC", "binance": "BTCUSDT", "delta": 1000, "quietPct": 14.1, "liquidation": 36798.75, "enabled": true },
+    { "id": "bitcoin", "name": "Bitcoin", "symbol": "BTC", "binance": "BTCUSDT", "delta": 1000, "quietPct": 14.1, "thresholdPct": 27.72, "liquidation": 36798.75, "enabled": true },
     { "id": "ripple", "name": "XRP", "spoken": "X R P", "symbol": "XRP", "binance": "XRPUSDT", "delta": 0.05, "quietPct": 14.5, "liquidation": 0.5676, "enabled": true },
     { "id": "solana", "name": "Solana", "symbol": "SOL", "binance": "SOLUSDT", "delta": 4, "quietPct": 17.6, "liquidation": 44.235, "enabled": true },
     { "id": "ethereum", "name": "Ethereum", "symbol": "ETH", "threshold": null, "delta": null, "enabled": false }
