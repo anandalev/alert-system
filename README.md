@@ -70,7 +70,7 @@ Check the result in the Vercel runtime logs: the run prints `[alert-check] reset
 
 Thresholds follow the liquidation price. Each coin has `quietPct`: the night threshold (`quietBelow`) is `liquidation * (1 + quietPct/100)`. The day threshold (`threshold`) is `settings.dayAbovePct` (10) percent above the night value. Both are rounded to the nearest multiple of `delta`. To move the thresholds, change only `liquidation`.
 
-Current: BTC quietPct 14.1, XRP 14.5, SOL 17.6. With the current liquidation prices this gives night BTC 42000, XRP 0.65, SOL 52 and day BTC 46000, XRP 0.70, SOL 56.
+Current: BTC quietPct 14.1, XRP 14.5, SOL 17.6. With the current liquidation prices this gives night BTC 42000, XRP 0.65, SOL 52 and day XRP 0.70, SOL 56. BTC sets thresholdPct 22.287, so its day threshold is 45000.
 
 A coin may instead set `thresholdPct` (day threshold as % above liquidation), or fixed `threshold` and `quietBelow` without percentages.
 
