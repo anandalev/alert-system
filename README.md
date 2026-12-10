@@ -1,8 +1,8 @@
 # Crypto alert system
 
-Version: 3.21
+Version: 3.22
 
-Checks crypto prices every 5 minutes (Vercel Cron) and alerts when a coin crosses DOWN through a level.
+Checks Binance prices every 2 minutes and CoinGecko every 4 minutes (Vercel Cron) and alerts when a coin crosses DOWN through a level.
 An alert is 2 voice calls (Twilio) plus 1 email (MailerSend, from info@youtantra.com to the address in alerts.json).
 
 - Repo: anandalev/alert-system, deployed from `main` to the Vercel project `alert-system`
@@ -21,9 +21,15 @@ Each level alerts at most once per `cooldownHours` (8). Several levels crossed t
 
 Every alert logs `call placed <sid>`, the final status of each call (`call <sid> status completed` when answered; no-answer, busy, failed or canceled are logged at error level) and `email sent` or `email failed`. Use these lines in the Vercel runtime logs to check whether an alert actually reached the phone and the inbox.
 
-## Price source (lowest of CoinGecko and Binance, including short dips)
+## Price source
 
-Each run reads the price from CoinGecko and from Binance (`binance` symbol per coin in `alerts.json`: BTCUSDT, XRPUSDT, SOLUSDT), plus the lowest price of the last 6 one-minute Binance candles (`low` in the log line, so a dip between two 5-minute checks is not missed), and uses the LOWEST one for crossings, quiet hours and the email. Binance futures is tried first; if it is refused (for example HTTP 451 from a US server) the public Binance spot API is used. If one source fails, the other is used. The runtime log line shows `cg`, `bn` and `bnSource` for each coin.
+Binance USD-M futures mark price is primary, including the lowest mark price of the last six one-minute candles. If unavailable, use the lowest available Binance spot or freshly fetched CoinGecko quote, explicitly labeled fallback. CoinGecko is requested once per four-minute UTC slot, except authenticated dry runs. No cached CoinGecko quote is used on intervening runs. Mark quotes older than two minutes, CoinGecko quotes older than five minutes, and candles older than seven minutes are rejected. Spot ticker quotes have no exchange timestamp; only request duration and candle timestamps can be checked.
+
+## Durable delivery and monitoring
+
+Pending call jobs and cooldowns are committed together before calling. Each accepted Twilio SID is saved; subsequent cron runs resume missing calls if needed. If Twilio accepts a request but its response or state checkpoint is lost, duplicate calls remain possible. Concurrent state writers are not yet locked (A02). Final call statuses arrive at the authenticated /api/call-status webhook; completed means Twilio completed the call, not necessarily that a person heard it. API timeouts are bounded; failures are logged. Set optional ALERT_HEARTBEAT_URL to an HTTPS dead-man-switch endpoint with a grace period of at least six minutes. It is pinged after a successful price check and delivery processing, not on dry runs. No heartbeat is sent for missing prices or a delivery overdue by more than four minutes. External monitoring requires configuring a provider separately.
+
+Run regression tests with npm test (Node 18+); tests use mocked delivery and no live calls.
 
 ## Liquidation prices in the email
 
@@ -36,7 +42,7 @@ A coin may have a `liquidation` price in `alerts.json` (BTC 36798.75, XRP 0.5676
 ## Resetting "last crossed" to re-activate alerts
 
 Add an entry to the `resets` array in `resets.json`, commit and push to `main`.
-The next timer run (within 5 minutes after the deploy) applies it once.
+The next timer run (within 2 minutes after the deploy) applies it once.
 
 Each entry needs a NEW unique `id` (for example the date and time). Fields:
 
